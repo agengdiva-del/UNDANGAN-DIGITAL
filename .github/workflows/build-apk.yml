@@ -47,7 +47,12 @@ jobs:
         run: npm run build
 
       - name: Prepare Capacitor Android project
-        run: npx cap sync android
+        run: |
+          if [ ! -d "android" ]; then
+            npm install --no-save --legacy-peer-deps @capacitor/android
+            npx cap add android
+          fi
+          npx cap sync android
 
       - name: Build Debug APK
         working-directory: android
