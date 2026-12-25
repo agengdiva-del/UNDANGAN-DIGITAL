@@ -1,0 +1,12 @@
+{
+  "appId": "id.undangandigital.app",
+  "appName": "Undangan Digital",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true
+  }
+}

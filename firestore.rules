@@ -1,0 +1,337 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'aluncell@gmail.com' ||
+        (
+          exists(/databases/$(database)/documents/staff/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'admin' &&
+          get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.active == true
+        )
+      );
+    }
+
+    function isStaff() {
+      return isAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/staff/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.active == true &&
+        (
+          get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'panitia' ||
+          get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'admin'
+        )
+      );
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+          'title', 'subtitle', 'dateLabel', 'timeLabel', 'venueName',
+          'venueAddress', 'dressCode', 'cateringTarget', 'ownerId', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'subtitle', 'dateLabel', 'timeLabel', 'venueName',
+          'venueAddress', 'dressCode', 'cateringTarget', 'ownerId', 'updatedAt'
+        ]) &&
+        isStringBounded(data.title, 2, 120) &&
+        isStringBounded(data.subtitle, 0, 200) &&
+        isStringBounded(data.dateLabel, 2, 80) &&
+        isStringBounded(data.timeLabel, 2, 80) &&
+        isStringBounded(data.venueName, 2, 120) &&
+        isStringBounded(data.venueAddress, 2, 240) &&
+        isStringBounded(data.dressCode, 0, 80) &&
+        data.cateringTarget is number &&
+        data.cateringTarget >= 0 &&
+        data.cateringTarget <= 100000 &&
+        isStringBounded(data.ownerId, 1, 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGuest(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'name', 'organization', 'zone',
+          'plusOneQuota', 'plusOneCount', 'rsvpStatus', 'rsvpNote',
+          'checkedIn', 'checkedInAt', 'checkedInBy',
+          'mealClaimed', 'mealClaimedAt',
+          'merchClaimed', 'merchClaimedAt',
+          'vipClaimed', 'vipClaimedAt',
+          'isWalkIn', 'tableNumber', 'eventId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'code', 'name', 'organization', 'zone',
+          'plusOneQuota', 'plusOneCount', 'rsvpStatus', 'rsvpNote',
+          'checkedIn', 'checkedInAt', 'checkedInBy',
+          'mealClaimed', 'mealClaimedAt',
+          'merchClaimed', 'merchClaimedAt',
+          'vipClaimed', 'vipClaimedAt',
+          'isWalkIn', 'tableNumber', 'eventId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id.size() >= 3 &&
+        data.id.size() <= 64 &&
+        isStringBounded(data.code, 3, 32) &&
+        data.code.matches('^[A-Z0-9\\-]+$') &&
+        isStringBounded(data.name, 2, 120) &&
+        isStringBounded(data.organization, 0, 120) &&
+        data.zone in ['VIP', 'Reguler', 'Backstage'] &&
+        data.plusOneQuota is number && data.plusOneQuota >= 0 && data.plusOneQuota <= 5 &&
+        data.plusOneCount is number && data.plusOneCount >= 0 && data.plusOneCount <= 5 &&
+        data.plusOneCount <= data.plusOneQuota &&
+        data.rsvpStatus in ['pending', 'hadir', 'tidak_hadir'] &&
+        isStringBounded(data.rsvpNote, 0, 240) &&
+        data.checkedIn is bool &&
+        isStringBounded(data.checkedInAt, 0, 64) &&
+        isStringBounded(data.checkedInBy, 0, 120) &&
+        data.mealClaimed is bool &&
+        isStringBounded(data.mealClaimedAt, 0, 64) &&
+        data.merchClaimed is bool &&
+        isStringBounded(data.merchClaimedAt, 0, 64) &&
+        data.vipClaimed is bool &&
+        isStringBounded(data.vipClaimedAt, 0, 64) &&
+        data.isWalkIn is bool &&
+        isStringBounded(data.tableNumber, 0, 24) &&
+        isValidId(data.eventId) &&
+        data.eventId.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGuestPrivate(data) {
+      return data.keys().hasAll(['guestId', 'phone', 'email', 'internalNotes', 'updatedAt']) &&
+        data.keys().hasOnly(['guestId', 'phone', 'email', 'internalNotes', 'updatedAt']) &&
+        isValidId(data.guestId) &&
+        data.guestId.size() >= 3 &&
+        data.guestId.size() <= 64 &&
+        isStringBounded(data.phone, 0, 32) &&
+        isStringBounded(data.email, 0, 120) &&
+        isStringBounded(data.internalNotes, 0, 300) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'guestId', 'guestCode', 'guestName', 'action', 'result',
+          'officerName', 'officerUid', 'zone', 'details', 'timestamp', 'source', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'guestId', 'guestCode', 'guestName', 'action', 'result',
+          'officerName', 'officerUid', 'zone', 'details', 'timestamp', 'source', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id.size() >= 3 &&
+        data.id.size() <= 80 &&
+        isStringBounded(data.guestId, 0, 64) &&
+        isStringBounded(data.guestCode, 0, 40) &&
+        isStringBounded(data.guestName, 1, 120) &&
+        data.action in [
+          'check_in', 'duplicate_rejected', 'not_found_rejected',
+          'claim_meal', 'claim_merch', 'claim_vip',
+          'walk_in_created', 'rsvp_updated', 'guest_created', 'guest_updated', 'guest_deleted'
+        ] &&
+        data.result in ['valid', 'warning', 'rejected', 'info'] &&
+        isStringBounded(data.officerName, 1, 120) &&
+        isStringBounded(data.officerUid, 1, 128) &&
+        isStringBounded(data.zone, 0, 24) &&
+        isStringBounded(data.details, 0, 300) &&
+        isStringBounded(data.timestamp, 4, 64) &&
+        data.source in ['online', 'offline_sync'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStaff(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isStringBounded(data.email, 3, 120) &&
+        isStringBounded(data.displayName, 1, 100) &&
+        data.role in ['admin', 'panitia'] &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMeta(data) {
+      return data.keys().hasAll(['seeded', 'seededBy', 'updatedAt']) &&
+        data.keys().hasOnly(['seeded', 'seededBy', 'updatedAt']) &&
+        data.seeded is bool &&
+        isStringBounded(data.seededBy, 1, 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------- Action Helpers for Guests ----------
+    function isSingleUseCheckInAction() {
+      return existing().checkedIn == false &&
+        incoming().checkedIn == true &&
+        incoming().checkedInAt.size() > 0 &&
+        incoming().checkedInBy.size() > 0 &&
+        incoming().rsvpStatus == 'hadir' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['checkedIn', 'checkedInAt', 'checkedInBy', 'rsvpStatus', 'updatedAt']);
+    }
+
+    function isBenefitClaimAction() {
+      return existing().checkedIn == true &&
+        incoming().checkedIn == true &&
+        (existing().mealClaimed == false || (incoming().mealClaimed == true && incoming().mealClaimedAt == existing().mealClaimedAt)) &&
+        (existing().merchClaimed == false || (incoming().merchClaimed == true && incoming().merchClaimedAt == existing().merchClaimedAt)) &&
+        (existing().vipClaimed == false || (incoming().vipClaimed == true && incoming().vipClaimedAt == existing().vipClaimedAt)) &&
+        (incoming().vipClaimed == false || existing().zone in ['VIP', 'Backstage']) &&
+        (incoming().mealClaimed == false || incoming().mealClaimedAt.size() > 0) &&
+        (incoming().merchClaimed == false || incoming().merchClaimedAt.size() > 0) &&
+        (incoming().vipClaimed == false || incoming().vipClaimedAt.size() > 0) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'mealClaimed', 'mealClaimedAt',
+          'merchClaimed', 'merchClaimedAt',
+          'vipClaimed', 'vipClaimedAt',
+          'updatedAt'
+        ]);
+    }
+
+    function isRsvpUpdateAction() {
+      return existing().checkedIn == false &&
+        incoming().rsvpStatus in ['hadir', 'tidak_hadir'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['rsvpStatus', 'plusOneCount', 'rsvpNote', 'updatedAt']);
+    }
+
+    // ---------- Collections ----------
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /guests/{guestId} {
+      // Single pass lookup by exact invite code (zero PII in this collection)
+      allow get: if isValidId(guestId);
+      // Listing all guests strictly restricted to active staff/admin
+      allow list: if isStaff();
+      // Admin creates any guest; active staff can create walk-in emergency guests only
+      allow create: if isVerified() &&
+        isValidId(guestId) &&
+        isValidGuest(incoming()) &&
+        incoming().id == guestId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isStaff() && incoming().isWalkIn == true)
+        );
+      // Hardened action-based updates + immutable identity fields
+      allow update: if isVerified() &&
+        isValidId(guestId) &&
+        isValidGuest(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().eventId == existing().eventId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isStaff() && (isSingleUseCheckInAction() || isBenefitClaimAction())) ||
+          isRsvpUpdateAction()
+        );
+      allow delete: if isAdmin() && isValidId(guestId);
+    }
+
+    match /guests_private/{guestId} {
+      allow get: if isStaff() && isValidId(guestId);
+      allow list: if isStaff();
+      allow create: if isStaff() &&
+        isValidId(guestId) &&
+        isValidGuestPrivate(incoming()) &&
+        incoming().guestId == guestId &&
+        incoming().updatedAt == request.time;
+      allow update: if isStaff() &&
+        isValidId(guestId) &&
+        isValidGuestPrivate(incoming()) &&
+        incoming().guestId == existing().guestId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(guestId);
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isStaff() && isValidId(logId);
+      allow list: if isStaff();
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidAuditLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().officerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (isStaff() || incoming().action == 'rsvp_updated');
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /staff/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isVerified() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(uid) &&
+        isValidStaff(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(uid) &&
+        isValidStaff(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /meta/{docId} {
+      allow get: if isStaff() && isValidId(docId);
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidId(docId) &&
+        isValidMeta(incoming()) &&
+        incoming().seededBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(docId) &&
+        isValidMeta(incoming()) &&
+        incoming().seededBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

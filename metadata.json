@@ -1,0 +1,6 @@
+{
+  "name": "Undangan Digital",
+  "description": "Undangan elektronik responsif sekaligus sistem kontrol akses QR sekali pakai dan klaim benefit anti-penumpang gelap.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

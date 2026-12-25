@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "EventConfig": {
+      "title": "EventConfig",
+      "description": "Public metadata and catering target for the active event.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subtitle": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "dateLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "timeLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "venueName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "venueAddress": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "dressCode": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "cateringTarget": { "type": "number" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "dateLabel",
+        "timeLabel",
+        "venueName",
+        "venueAddress",
+        "dressCode",
+        "cateringTarget",
+        "ownerId",
+        "updatedAt"
+      ]
+    },
+    "Guest": {
+      "title": "Guest",
+      "description": "Non-PII invitation pass, single-use check-in status, and bound benefit claims.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "organization": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "zone": { "type": "string", "enum": ["VIP", "Reguler", "Backstage"] },
+        "plusOneQuota": { "type": "number" },
+        "plusOneCount": { "type": "number" },
+        "rsvpStatus": { "type": "string", "enum": ["pending", "hadir", "tidak_hadir"] },
+        "rsvpNote": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "checkedIn": { "type": "boolean" },
+        "checkedInAt": { "type": "string", "maxLength": 64 },
+        "checkedInBy": { "type": "string", "maxLength": 120 },
+        "mealClaimed": { "type": "boolean" },
+        "mealClaimedAt": { "type": "string", "maxLength": 64 },
+        "merchClaimed": { "type": "boolean" },
+        "merchClaimedAt": { "type": "string", "maxLength": 64 },
+        "vipClaimed": { "type": "boolean" },
+        "vipClaimedAt": { "type": "string", "maxLength": 64 },
+        "isWalkIn": { "type": "boolean" },
+        "tableNumber": { "type": "string", "maxLength": 24 },
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "organization",
+        "zone",
+        "plusOneQuota",
+        "plusOneCount",
+        "rsvpStatus",
+        "rsvpNote",
+        "checkedIn",
+        "checkedInAt",
+        "checkedInBy",
+        "mealClaimed",
+        "mealClaimedAt",
+        "merchClaimed",
+        "merchClaimedAt",
+        "vipClaimed",
+        "vipClaimedAt",
+        "isWalkIn",
+        "tableNumber",
+        "eventId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuestPrivate": {
+      "title": "GuestPrivate",
+      "description": "Isolated PII contact details strictly readable by admin and committee staff.",
+      "type": "object",
+      "properties": {
+        "guestId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "internalNotes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["guestId", "phone", "email", "internalNotes", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only log of QR validations, duplicate rejections, benefit claims, RSVP changes, and walk-in registrations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guestId": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "guestCode": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "action": {
+          "type": "string",
+          "enum": [
+            "check_in",
+            "duplicate_rejected",
+            "not_found_rejected",
+            "claim_meal",
+            "claim_merch",
+            "claim_vip",
+            "walk_in_created",
+            "rsvp_updated",
+            "guest_created",
+            "guest_updated",
+            "guest_deleted"
+          ]
+        },
+        "result": { "type": "string", "enum": ["valid", "warning", "rejected", "info"] },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "officerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "zone": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "details": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "timestamp": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "source": { "type": "string", "enum": ["online", "offline_sync"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "guestId",
+        "guestCode",
+        "guestName",
+        "action",
+        "result",
+        "officerName",
+        "officerUid",
+        "zone",
+        "details",
+        "timestamp",
+        "source",
+        "createdAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Authorized event host (admin) and check-in committee officers (panitia).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "panitia"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt"]
+    },
+    "AppMeta": {
+      "title": "AppMeta",
+      "description": "Sentinel state such as whether sample guest data has been seeded.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/events/{eventId}": {
+      "schema": { "$ref": "EventConfig" },
+      "description": "Active event details readable by guests and committee, writable only by admin."
+    },
+    "/guests/{guestId}": {
+      "schema": { "$ref": "Guest" },
+      "description": "Non-PII guest ticket passes. Individual tickets can be fetched by exact invite code; listing is restricted to staff and admin."
+    },
+    "/guests_private/{guestId}": {
+      "schema": { "$ref": "GuestPrivate" },
+      "description": "Isolated PII contact info for guests, accessible only to staff and admin."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "AuditLog" },
+      "description": "Append-only operational audit log readable by staff/admin, never modifiable or deletable by clients."
+    },
+    "/staff/{uid}": {
+      "schema": { "$ref": "StaffMember" },
+      "description": "Authorized admin and committee officers controlling access to check-in and guest management."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "AppMeta" },
+      "description": "Operational metadata such as initial demo seed status."
+    }
+  }
+}
