@@ -41,7 +41,7 @@ jobs:
         run: npm install --legacy-peer-deps
 
       - name: Install missing peer dependency
-        run: npm install --no-save react-is
+        run: npm install --no-save --legacy-peer-deps react-is
 
       - name: Build web application
         run: npm run build
